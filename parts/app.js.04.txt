@@ -1,0 +1,324 @@
+/* ---------- lesson schedule: timetable classes plus any extra lessons, such as tutoring ---------- */
+let lview='cal',lq='',ld=null,ltk='day';try{lview=localStorage.getItem('pp_lview')||'cal'}catch{}
+const lkey=(l,d)=>l.rep?d:'x',lname=l=>l.t?.trim()||S.classes?.[l.cls]?.n||'Lesson';
+function occ(a,b){const R=[];for(const l of vals(S.lessons)){if(!l.d)continue;const st={w:7,f:14}[l.rep];let d=l.d;if(st&&d<a)d=plus(d,Math.ceil(gap(d,a)/st)*st);const end=l.u&&l.u<b?l.u:b;
+ for(;d<=(st?end:b);d=plus(d,st)){if(d>=a&&!l.skip?.[d]){const t=l.hol&&st?termOf(d):1;if(t&&(t==1||d>=t.f&&d<=t.e)){const k=lkey(l,d);R.push({src:'l',id:l.id,d,a:l.a||'',b:l.b||'',t:lname(l),topic:l.tp?.[k]||'',done:!!l.ok?.[k],c:S.classes?.[l.cls]?.c||l.c||KIND.Teaching,act:'les',v:d+'|'+l.id,pt:`lessons.${l.id}.tp.${k}`,pd:`lessons.${l.id}.ok.${k}`})}}if(!st)break}}return R}
+function lessonsIn(a,b){const R=occ(a,b);for(let d=a;d<=b;d=plus(d,1))for(const s of slots(d))if(s.c&&!s.p.brk)R.push({src:'t',d,a:s.p.a,b:s.p.b,t:s.c.n,topic:s.L?.topic||'',pg:progOf(s),done:!!s.L?.done,c:s.c.c,act:'lesson',v:d+'|'+s.p.id,pt:`day_${d}.${s.p.id}.topic`,pd:`day_${d}.${s.p.id}.done`});return R.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:(x.a||'~')<(y.a||'~')?-1:1)}
+const lbtn=(x,cl,inner)=>`<button type="button" class="${cl} ${x.done?'dn':''}" style="--c:${h(x.c)}" data-a="${x.act}" data-v="${h(x.v)}">${inner}</button>`,
+lrow=x=>`<div class="row"><time>${x.a?t12(x.a):'Any time'}</time>${F(x.pd,{t:'check',l:'Taught: '+x.t})}<div class="${x.done?'done':''}"><button type="button" class="lk" data-a="${x.act}" data-v="${h(x.v)}">${h(x.t)}</button><small>${[x.b&&'until '+t12(x.b),h(x.topic||x.pg)].filter(Boolean).join(', ')}</small></div><span class="dot" style="--c:${h(x.c)}"></span></div>`,
+ltable=L=>`<div class="card scroll"><table class="ltab"><tr><th>Date</th><th>Time</th><th>Lesson</th><th>Topic</th><th>Taught</th></tr>${L.map(x=>`<tr class="${x.d==today()?'cur':''}"><td>${fmt(x.d,{weekday:'short',day:'numeric',month:'short'})}</td><td>${x.a?t12(x.a):''}${x.b?' to '+t12(x.b):''}</td><td><button type="button" class="lk" data-a="${x.act}" data-v="${h(x.v)}"><span class="dot" style="--c:${h(x.c)}"></span>${h(x.t)}</button></td><td>${F(x.pt,{l:`Topic, ${x.t}, ${short(x.d)}`,ph:x.pg||'What you’ll cover'})}</td><td>${F(x.pd,{t:'check',l:`Taught: ${x.t}, ${short(x.d)}`})}</td></tr>`).join('')}</table></div>`;
+function lessonsPage(){const T=today(),f=mth||T.slice(0,8)+'01',nx=iso(new Date(+f.slice(0,4),+f.slice(5,7),1)),pv=iso(new Date(+f.slice(0,4),+f.slice(5,7)-2,1)),last=plus(nx,-1),W=wk||mon(T),q=lq.trim().toLowerCase(),wkL=lessonsIn(mon(T),plus(mon(T),6)),nT=wkL.filter(x=>x.d==T).length,left=wkL.filter(x=>x.d>=T&&!x.done).length,now=new Date(),
+ none1=(t,p)=>`<div class="card">${none(t,p+B('newles','New lesson','','go')+(classes().length?'':B('go','Set up my timetable','setup')))}</div>`;
+ let body='',nav='';
+ if(q){const L=lessonsIn(plus(T,-120),plus(T,365)).filter(x=>[x.t,x.topic,x.pg].join(' ').toLowerCase().includes(q));nav=`<h2>${L.length} ${L.length==1?'lesson':'lessons'} found</h2>`;body=L.length?ltable(L.slice(0,100)):`<div class="card dim">Nothing matches in the last four months or the next year.</div>`}
+ else if(lview=='week'){nav=`<h2>${fmt(W,{day:'numeric',month:'short'})} to ${fmt(plus(W,6),{day:'numeric',month:'short',year:'numeric'})}</h2>${B('wk','Previous',plus(W,-7))}${B('wk','This week','')}${B('wk','Next',plus(W,7))}`;const L=lessonsIn(W,plus(W,6));
+  body=`<div class="week life lwk">${[0,1,2,3,4,5,6].map(i=>{const d=plus(W,i);return `<div class="day ${d==T?'is':''}"><h3>${fmt(d,{weekday:'short'})}<small>${fmt(d,{day:'numeric',month:'short'})}</small></h3>${L.filter(x=>x.d==d).map(x=>lbtn(x,'ev',`<small>${x.a?t12(x.a):''}</small><b>${h(x.t)}</b>${h(x.topic||x.pg||'')}`)).join('')}<button class="more" data-a="newles" data-v="${d}" aria-label="Add a lesson on ${fmt(d)}">Add</button></div>`}).join('')}</div>`}
+ else{nav=`<h2>${fmt(f,{month:'long'})} <em>${f.slice(0,4)}</em></h2>${B('mth','Previous',pv)}${B('mth','This month','')}${B('mth','Next',nx)}`;
+  if(lview=='table'){const L=lessonsIn(f,last);body=L.length?ltable(L):none1('No lessons in '+fmt(f,{month:'long'}),'<p>Add one here, or set up your timetable and your classes fill in by themselves.</p>')}
+  else{const s=mon(f),n=Math.ceil((gap(s,last)+1)/7)*7,L=lessonsIn(s,plus(s,n-1)),sel=ld&&ld>=f&&ld<=last?ld:T>=f&&T<=last?T:f,D=L.filter(x=>x.d==sel);
+   body=`<div class="card lcal"><div class="lg">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<b>${x}</b>`).join('')}${Array.from({length:n},(_,i)=>{const d=plus(s,i),E=L.filter(x=>x.d==d);return `<div class="lcell ${d<f||d>last?'out':''} ${d==T?'now':''} ${d==sel?'sel':''}"><button type="button" class="ln" data-a="lday" data-v="${d}" aria-label="${fmt(d)}, ${E.length} ${E.length==1?'lesson':'lessons'}" ${d==sel?'aria-pressed="true"':''}>${+d.slice(8)}</button><button type="button" class="lp" data-a="newles" data-v="${d}" aria-label="Add a lesson on ${fmt(d)}">${ico('M12 6v12M6 12h12')}</button>${E.slice(0,3).map(x=>lbtn(x,'lc',`${x.a?`<small>${t12(x.a)}</small> `:''}${h(x.t)}`)).join('')}${E.length>3?`<button type="button" class="lm" data-a="lday" data-v="${d}">${E.length-3} more</button>`:''}</div>`}).join('')}</div></div>
+   <div class="card"><div class="head"><h2>${fmt(sel,{weekday:'long'})} <em>${fmt(sel,{day:'numeric',month:'long'})}</em></h2>${B('newles','Add a lesson',sel)}</div>${D.map(lrow).join('')||`<p class="dim">${off(sel)?h(off(sel))+', no':'No'} lessons</p>`}</div>`}}
+ const end={day:T,week:plus(mon(T),6),month:iso(new Date(now.getFullYear(),now.getMonth()+1,0))}[ltk],from={day:T,week:mon(T),month:T.slice(0,8)+'01'}[ltk],tk=todos().filter(t=>t.cat=='Teaching'&&(t.due?t.due<=end&&(!t.done||t.due>=from):!t.done));
+ return `<div class="lgrid"><div class="lside"><div class="card lclock"><p>${fmt(T,{weekday:'long',day:'numeric',month:'long'})}</p><b id="lck">${p2(now.getHours())}:${p2(now.getMinutes())}</b><p>${nT} ${nT==1?'lesson':'lessons'} today, ${left} still to teach this week</p></div>
+ <div class="card"><div class="head"><h2>Teaching <em>tasks</em></h2></div><div class="chips lt">${[['day','Today'],['week','Week'],['month','Month']].map(([k,n])=>B('ltk',n,k,k==ltk?'on':'')).join('')}</div>${tk.map(todoRow).join('')||'<p class="dim">Nothing to do</p>'}<form data-f="ltask" class="add" style="margin-top:12px"><input class="big" id="lti" name="t" placeholder="Add a task" aria-label="New teaching task" required style="flex-basis:120px"><button class="btn go">Add</button></form></div></div>
+ <div class="lmain"><div class="head ltop"><div class="lseg" role="group" aria-label="View">${[['table','Table'],['cal','Calendar'],['week','Week']].map(([k,n])=>B('lview',n,k,k==lview&&!q?'on':'')).join('')}</div><input id="lq" type="search" value="${h(lq)}" placeholder="Search lessons" aria-label="Search lessons">${B('newles','New lesson','','go')}</div><div class="head">${nav}</div>${body}</div></div>`}
+function lesDlg(v){const[d,i]=v.split('|'),id=i.replace(/^l_/,''),l=S.lessons?.[id];if(!l)return;ped=['lessons',id];const k=`lessons.${id}.`,x=lkey(l,d),tb=$('#toast');document.body.append(tb);$('#dlg').innerHTML=`<div class="dlg"><div class="head" style="margin:0"><div style="flex:1"><h2>${l.t||l.cls?'Edit lesson':'New lesson'}</h2>${l.rep?`<p>${fmt(d)}</p>`:''}</div>${X('close','','Close')}</div><div class="pair">${F(k+'t',{lab:1,l:'Lesson',ph:'Year 10 tutoring'})}${classes().length?F(k+'cls',{lab:1,l:'Class, if it’s one of yours',opt:copt()}):''}</div>${F(k+'tp.'+x,{lab:1,l:l.rep?'What you’ll cover this time':'What you’ll cover',list:'topics',ph:'Expanding brackets'})}<div class="pair">${F(k+'a',{lab:1,t:'time',l:'Starts'})}${F(k+'b',{lab:1,t:'time',l:'Ends'})}${F(k+'d',{lab:1,t:'date',l:l.rep?'First lesson':'Date'})}${F(k+'rep',{lab:1,l:'Repeats',opt:[['','Doesn’t repeat'],['w','Every week'],['f','Every two weeks']]})}</div>${l.rep?`<div class="pair">${F(k+'u',{lab:1,t:'date',l:'Last lesson, if it stops'})}</div><label class="lchk">${F(k+'hol',{t:'check'})}Skip school holidays</label>`:''}${F(k+'note',{lab:1,t:'area',l:'Notes',ph:'Room, links, what to bring'})}<label class="lchk">${F(k+'ok.'+x,{t:'check'})}Taught</label><footer>${B('close','Save','','go')}${l.rep?B('lskip','Skip this one',d+'|'+id):B('lcopy','Copy to next week',id)}${B('ldel',l.rep?'Delete all of them':'Delete',id)}</footer></div>`;$('#dlg').dataset.les=d+'|'+id;openD(tb,k+'t',l.t||l.cls)}
+Object.assign(A,{les:lesDlg,
+newles:v=>{const i=uid();setp('lessons.'+i,{t:'',cls:'',d:v||(view=='lessons'&&ld)||today(),a:'16:00',b:'17:00',rep:'',u:'',hol:false,note:'',c:COL[vals(S.lessons).length%COL.length]});lesDlg((v||S.lessons[i].d)+'|'+i)},
+lview:v=>{lview=v;lq='';try{localStorage.setItem('pp_lview',v)}catch{}render()},lday:v=>{ld=v;render()},ltk:v=>{ltk=v;render()},
+lskip:v=>{const[d,i]=v.split('|');ped=null;$('#dlg').close();tx('Skipped '+short(d),['lessons'],()=>setp(`lessons.${i}.skip.${d}`,true));render()},
+lcopy:v=>{const l=clone(S.lessons[v]);l.d=plus(l.d||today(),7);l.ok={};setp('lessons.'+uid(),l);toast('Copied to '+short(l.d))},
+ldel:v=>{ped=null;$('#dlg').close();del('lessons',v,'Lesson deleted')}});
+FM.ltask=o=>{const t=today(),e={day:t,week:plus(mon(t),6),month:iso(new Date(+t.slice(0,4),+t.slice(5,7),0))}[ltk];if(o.t.trim())setp('todos.'+uid(),{t:o.t.trim(),cat:'Teaching',due:e,done:false})};
+document.addEventListener('input',e=>{if(e.target.id=='lq'){lq=e.target.value;render()}});
+document.addEventListener('change',e=>{if(/^lessons\.\w+\.rep$/.test(e.target.dataset?.b||'')&&$('#dlg').open){const v=$('#dlg').dataset.les.split('|');lesDlg((S.lessons[v[1]].d||v[0])+'|'+v[1]);document.getElementById(e.target.id)?.focus()}});
+setInterval(()=>{const n=new Date(),e=$('#lck'),t=p2(n.getHours())+':'+p2(n.getMinutes());if(e&&e.textContent!=t)e.textContent=t},2000);
+/* ---------- warm up hub ---------- */
+let WU=null;function warmups(host){const root=host.attachShadow({mode:'open'});root.append(document.getElementById('wut').content.cloneNode(true));
+const ICON={
+home:'<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+spin:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12L5.6 18.4M12 12l8.5-2.7M12 12L3.5 9.3"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+tri:'<path d="M5 20V4l15 16z"/>',
+q:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.8-2.5 2-2.5 4M12 17v.5"/>',
+crunch:'<circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/>',
+grid:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/>',
+sound:'<path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+mute:'<path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/>',
+abc:'<rect x="3" y="4" width="8" height="7"/><rect x="13" y="4" width="8" height="7"/><rect x="3" y="13" width="8" height="7"/><rect x="13" y="13" width="8" height="7"/>',
+list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/>',
+odd:'<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><circle cx="16.5" cy="16.5" r="3.5"/>',
+search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>',
+layers:'<path d="M3 8h18M3 12h18M3 16h18M5 5h14M5 19h14"/>',
+chart:'<path d="M4 4v16h16M8 15l4-5 3 3 4-6"/>',
+link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+compress:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+rebus:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>'};
+const svg=(k,extra='')=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICON[k]}</svg>`;
+const SCI=[
+ {id:'wordle',name:'Science Wordle',icon:'abc',color:'--green',lines:['Science','Wordle']},
+ {id:'clues',name:'10 Clues',icon:'list',color:'--yellow',lines:['10','Clues']},
+ {id:'odd',name:"Which One Doesn't Belong?",icon:'odd',color:'--purple',lines:['Which One',"Doesn't Belong?"]},
+ {id:'cer',name:'Find the Mistake',icon:'search',color:'--orange',lines:['Find the','Mistake']},
+ {id:'soup',name:'Soup, Salad, Sandwich',icon:'layers',color:'--pink',lines:['Soup, Salad,','Sandwich']},
+ {id:'data',name:'Data Tables',icon:'chart',color:'--blue',lines:['Data','Tables']},
+ {id:'rebus',name:'Rebus Puzzles',icon:'rebus',color:'--coral',lines:['Rebus','Puzzles']},
+ {id:'connect',name:'Connections',icon:'link',color:'--teal2',lines:['Science','Connections']}];
+const MATHS=[
+ {id:'target',name:'Target Number',icon:'target',color:'--pink',lines:['Target','Number']},
+ {id:'times',name:'Times Table Triangles',icon:'tri',color:'--yellow',lines:['Times Table','Triangles']},
+ {id:'mystery',name:'Mystery Number',icon:'q',color:'--purple',lines:['Mystery','Number']},
+ {id:'crunch',name:'Number Crunch',icon:'crunch',color:'--orange',lines:['Number','Crunch']},
+ {id:'magic',name:'Magic Squares',icon:'grid',color:'--teal2',lines:['Magic','Squares']}];
+let ACTS=MATHS,SUB='maths',KEY=null,view='spinner',rot=0,spinning=false,sound=true,result=null;
+const $=s=>root.querySelector(s),$$=s=>root.querySelectorAll(s);
+function drawNav(){
+ $('#nav').innerHTML=[{id:'spinner',name:'Spinner'},{id:'home',name:'All activities'},...ACTS].map(n=>`<button data-id="${n.id}" ${n.id===view?'aria-current="page"':''}>${n.name}</button>`).join('');
+ $$('#nav button').forEach(b=>b.onclick=()=>{if(!spinning){view=b.dataset.id;render()}});
+}
+const pt=(r,deg)=>{const a=deg*Math.PI/180;return[200+r*Math.sin(a),200-r*Math.cos(a)]};
+function wheelSVG(){
+ let seg='',lab='';const big=ACTS.length>7;
+ ACTS.forEach((a,i)=>{
+  const A=360/ACTS.length,s=i*A,m=s+A/2,[x1,y1]=pt(192,s),[x2,y2]=pt(192,s+A),[lx,ly]=pt(big?128:122,m),[ix,iy]=pt(big?166:160,m);
+  seg+=`<path d="M200 200L${x1} ${y1}A192 192 0 0 1 ${x2} ${y2}Z" fill="var(${a.color})" stroke="var(--card)" stroke-width="4" stroke-linejoin="round"/>`;
+  lab+=`<g transform="translate(${lx} ${ly}) rotate(${m})"><text text-anchor="middle" font-size="${big?12.5:15}" font-weight="600" fill="var(--on2)"><tspan x="0" dy="-2">${a.lines[0]}</tspan><tspan x="0" dy="17">${a.lines[1]}</tspan></text></g><g transform="translate(${ix} ${iy}) rotate(${m}) translate(-12 -12)" color="var(--on2)">${svg(a.icon,'width="24" height="24"')}</g>`;
+ });
+ return `<svg viewBox="0 -8 400 404" role="img" aria-label="Spinner wheel of warm up activities"><g id="wheel" style="transform:rotate(${rot}deg)">${seg}${lab}</g><circle cx="200" cy="200" r="46" fill="var(--card)"/>${psvg({}).replace('<svg ','<svg x="166" y="162" width="68" height="74" ')}<path d="M186 -6h28q5 0 3 5l-13 27q-4 7-8 0L183 -1q-2-5 3-5Z" fill="var(--deep)" stroke="var(--card)" stroke-width="3"/></svg>`;
+}
+function side(){
+ if(spinning)return `<p aria-live="polite">Spinning</p><button class="go" disabled>Spin</button>`;
+ if(result)return `<p>Today’s warm up</p><h3 aria-live="polite">${result.name}</h3><button class="go" id="go">Open it</button><button id="spin">Spin again</button>`;
+ return `<p>Spin to choose today’s warm up</p><button class="go" id="spin">Spin</button>`;
+}
+function render(){
+ KEY=null;drawNav();const m=$('#main');
+ if(view==='spinner'){m.innerHTML=`<div class="spin"><div class="wheel">${wheelSVG()}</div><div class="side" id="side">${side()}</div></div>`;bind()}
+ else if(view==='home'){
+  m.innerHTML=`<h2>${SUB=='maths'?'Maths':'Science'} warm ups</h2><div class="cards">${ACTS.map(a=>`<button data-id="${a.id}" style="--c:var(${a.color})">${svg(a.icon)}${a.name}</button>`).join('')}</div>`;
+  $$('.cards button').forEach(c=>c.onclick=()=>{view=c.dataset.id;render()});
+ }else{
+  const a=ACTS.find(x=>x.id===view),c=!['clues','odd','cer','mystery'].includes(view);
+  m.innerHTML=`<h2 ${c?'style="text-align:center"':''}>${a.name}</h2><div class="act ${c?'ctr':''}" id="act"></div>`;PAGES[view]($('#act'));
+ }
+}
+function bind(){const sp=$('#spin'),go=$('#go');if(sp)sp.onclick=spin;if(go)go.onclick=()=>{view=result.id;render()}}
+let ac;
+function tick(f=660,d=.12){
+ if(!sound)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);
+  g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+function spin(){
+ if(spinning)return;spinning=true;result=null;
+ const i=Math.floor(Math.random()*ACTS.length),A=360/ACTS.length,target=-(i*A+A/2+(Math.random()-.5)*36),base=Math.ceil((rot+360*6-target)/360)*360+target;
+ $('#side').innerHTML=side();const w=$('#wheel');w.getBoundingClientRect();rot=base;w.style.transform=`rotate(${rot}deg)`;tick(440,.08);
+ let done=false;const fin=()=>{if(done)return;done=true;spinning=false;result=ACTS[i];tick(880,.35);const s=$('#side');if(s){s.innerHTML=side();bind()}};
+ w.addEventListener('transitionend',fin,{once:true});setTimeout(fin,5400);
+}
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* Built-in banks are dealt like a shuffled deck: nothing repeats until every item has been used (remembered between lessons). */
+function deal(k,arr){let d;try{d=JSON.parse(localStorage.getItem('whub_d_'+k))}catch(e){}
+ if(!Array.isArray(d)||!d.length||d.some(i=>!(i<arr.length)))d=shuf([...arr.keys()]);
+ const i=d.pop();try{localStorage.setItem('whub_d_'+k,JSON.stringify(d))}catch(e){}return arr[i]}
+const SEEN=(()=>{try{return JSON.parse(localStorage.getItem('whub_seen'))||{}}catch(e){return{}}})();
+const saw=(k,v)=>{const a=SEEN[k]=(SEEN[k]||[]).filter(x=>x!=v);a.push(v);if(a.length>40)a.shift();try{localStorage.setItem('whub_seen',JSON.stringify(SEEN))}catch(e){}};
+/* On claude.ai the "New" buttons ask Claude to write a brand-new item. Anywhere else, or if that fails, the built-in banks are used. */
+let AI=null;
+self.claude?.use?.('sample').then(f=>{AI=f}).catch(()=>{});
+const TOPICS=['cells','body systems','ecosystems and food webs','genetics and inheritance','evolution and adaptation','classifying living things','plants','micro-organisms and disease','particles and states of matter','atoms, elements and the periodic table','chemical reactions','acids and bases','mixtures and separating them','forces and motion','energy transfer and transformation','electricity and circuits','waves, sound and light','magnets','the solar system','stars and the universe','rocks and minerals','plate tectonics','weather and climate','the water cycle','natural resources and sustainability','famous scientists and discoveries'];
+const pick=n=>shuf(TOPICS).slice(0,n).join(', ');
+const NOSPEC=s=>typeof s=='string'&&s.trim()&&!/[<>&"]/.test(s);
+const GEN={
+ wordle:{key:w=>w,p:()=>`Choose one 5-letter English word that school science students learn about. Topic area: ${pick(1)}. Use a real, common word (a noun is best), not a name or abbreviation. JSON shape: {"word":"ORBIT"}`,
+  conv:r=>{const w=String(r&&r.word||'').trim().toUpperCase();return/^[A-Z]{5}$/.test(w)?w:null}},
+ clues:{key:t=>t.a,p:()=>`Write a "10 clues" guessing game about one science concept, object, organism or process from this topic area: ${pick(1)}. Give exactly 10 short clues (under 15 words each), ordered from hardest (obscure) to easiest (nearly gives it away). No clue may contain the answer or part of it. JSON shape: {"answer":"The Moon","clues":["clue 1","clue 2","...","clue 10"]}`,
+  conv:r=>{if(!r||!NOSPEC(r.answer)||!Array.isArray(r.clues)||r.clues.length!=10||!r.clues.every(c=>typeof c=='string'&&c.trim()))return null;return{a:esc(r.answer),c:r.clues.map(esc)}}},
+ odd:{key:s=>s.map(x=>x[0]).join('/'),p:()=>`Create a "Which one doesn't belong?" set from this topic area: ${pick(1)}. Give 4 science words or ideas (one to three words each) where EACH one can be argued not to belong, each for a different, scientifically accurate reason. Each reason is under 10 words. JSON shape: {"items":[{"name":"Frog","reason":"Only amphibian: starts life in water"},{"name":"...","reason":"..."},{"name":"...","reason":"..."},{"name":"...","reason":"..."}]}`,
+  conv:r=>{const a=r&&r.items;if(!Array.isArray(a)||a.length!=4||!a.every(x=>x&&NOSPEC(x.name)&&typeof x.reason=='string'))return null;return a.map(x=>[esc(x.name),esc(x.reason)])}},
+ cer:{key:b=>b.q,p(){this.want=rand(['claim','evidence','reasoning']);return `Write a Claim, Evidence, Reasoning (CER) answer to a simple school science investigation question from this topic area: ${pick(1)}. It must contain exactly ONE mistake, and the mistake must be in the ${this.want}. ${{claim:'The claim says something the evidence clearly does not show.',evidence:'The evidence is vague, an opinion, hearsay or a single unmeasured observation instead of measured data.',reasoning:'The reasoning states a wrong science idea (a common misconception).'}[this.want]} The other two parts must be correct, and correct evidence uses measured data with units. Each part is one or two sentences. JSON shape: {"question":"...?","claim":"...","evidence":"...","reasoning":"...","explanation":"One sentence: what is wrong and what is actually correct."}`},
+  conv(r){if(!r||!['question','claim','evidence','reasoning','explanation'].every(k=>typeof r[k]=='string'&&r[k].trim()))return null;const m=this.want[0];return{q:esc(r.question),c:esc(r.claim),e:esc(r.evidence),r:esc(r.reasoning),m,x:esc(r.explanation)}}},
+ soup:{key:t=>t[1],p:()=>`Suggest one food or dish for a "Soup, salad or sandwich?" class debate: something people could argue fits more than one category. Choose from any cuisine in the world. JSON shape: {"emoji":"🌮","name":"Tacos","debate":"One or two short sentences posing the debate as questions."}`,
+  conv:r=>r&&NOSPEC(r.emoji)&&[...r.emoji].length<9&&NOSPEC(r.name)&&typeof r.debate=='string'?[esc(r.emoji),esc(r.name),esc(r.debate)]:null},
+ rebus:{key:t=>t[1],p:()=>`Create one family-friendly emoji rebus puzzle: 2 or 3 emoji joined with " + " that combine or sound out a common English compound word or short phrase (examples: 🐝 + 🍃 = Believe, 🌧️ + 🎀 = Rainbow, ⭐ + 🐟 = Starfish). Each emoji must clearly show its part. The hint says how many words and gives a small clue. JSON shape: {"puzzle":"⭐ + 🐟","answer":"Starfish","hint":"One word. A sea animal."}`,
+  conv:r=>r&&NOSPEC(r.puzzle)&&r.puzzle.length<40&&!/[a-z]{3}/i.test(r.puzzle)&&NOSPEC(r.answer)&&typeof r.hint=='string'?[esc(r.puzzle),esc(r.answer),esc(r.hint)]:null},
+ connect:{key:P=>P.map(g=>g[0]).join('/'),p:()=>`Create a science "Connections" puzzle: 4 groups of 4 words, each group linked by a science category (such as "Noble gases" or "Parts of a flower"). Draw the groups from these topic areas: ${pick(4)}. All 16 words must be different, each one to two words long, and each must fit only its own group. Make one group a little tricky. JSON shape: {"groups":[{"name":"Noble gases","words":["Helium","Neon","Argon","Krypton"]},{"name":"...","words":["...","...","...","..."]},{"name":"...","words":["...","...","...","..."]},{"name":"...","words":["...","...","...","..."]}]}`,
+  conv:r=>{const G=r&&r.groups;if(!Array.isArray(G)||G.length!=4)return null;const all=[];for(const g of G){if(!g||!NOSPEC(g.name)||!Array.isArray(g.words)||g.words.length!=4||!g.words.every(NOSPEC))return null;all.push(...g.words.map(w=>w.trim().toLowerCase()))}if(new Set(all).size!=16)return null;return G.map(g=>[esc(g.name),g.words.map(w=>w.trim())])}}};
+const first=(k,fb)=>{const it=fb();saw(k,GEN[k].key(it));return it};
+async function fresh(k,fb){
+ if(AI){const g=GEN[k],av=(SEEN[k]||[]).slice(-30);
+  const prompt=g.p()+`\n\nAudience: Australian secondary school science students (Years 7 to 10). Use Australian spelling and short, clear sentences. Check that every fact is scientifically accurate.${av.length?'\nDo not reuse any of these: '+av.join('; ')+'.':''}\nReply with only the JSON.`;
+  try{const it=g.conv(await AI.json(prompt,{modelTier:'quick',cache:false}));if(it){saw(k,g.key(it));return it}}
+  catch(e){if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','session_expired'].includes(e&&e.code))AI=null}}
+ return first(k,fb)}
+const nextBtn=(sel,k,fb,apply)=>on(sel,async()=>{const b=$(sel);if(b){b.disabled=true;b.textContent=AI?'Writing a new one':'Loading'}const it=await fresh(k,fb);if(b?.isConnected)apply(it)});
+const SC={
+clues:[['Claim','I think the answer is ___.'],['Evidence','Clue ___ says ___, and clue ___ tells us ___.'],['Reasoning','This points to ___ because ___ is a feature of ___.']],
+odd:[['Claim','I think ___ does not belong.'],['Evidence','The other three are all ___, but ___ is ___.'],['Reasoning','This matters because ___ is a key property of ___, so ___ is different.']],
+cer:[['Claim','I think the mistake is in the ___.'],['Evidence','The part that is wrong says "___".'],['Reasoning','This is wrong because ___. A better version would be ___.']],
+soup:[['Claim','I think ___ is a soup / salad / sandwich.'],['Evidence','It is made of ___ and it is served ___.'],['Reasoning','A soup / salad / sandwich is ___, so ___ fits because ___.']]};
+const scaf=(k,o)=>o?`<div class="clue">${SC[k].map(([a,b],i)=>`<p><b class="hl" style="background:var(${['--pink','--blue','--yellow'][i]})">${a}</b> ${b}</p>`).join('')}</div>`:'';
+const PAGES={
+target(el){
+ let ns,t,steps,sh;
+ const gen=()=>{for(;;){const u=Array.from({length:4},()=>ri(1,10));let v=u[0];const st=[];for(let k=1;k<4;k++){let o=rand(['+','×','−','÷']);const m=u[k];if(o=='−'&&v<=m)o='+';if(o=='÷'&&(m<2||v%m))o='+';const nv=o=='+'?v+m:o=='×'?v*m:o=='÷'?v/m:v-m;st.push(`${v} ${o} ${m} = ${nv}`);v=nv}if(v>=12&&v<=120){ns=shuf([...u,ri(1,10)]);t=v;steps=st;sh=false;return}}};
+ const draw=()=>{el.innerHTML=`<p>Use some or all of these numbers with + − × ÷ to make the target. Use each number once.</p><div class="tls">${ns.map(n=>`<span class="tl">${n}</span>`).join('')}</div><p>Target</p><span class="tl big">${t}</span>${sh?`<p><b>One way</b><br>${steps.join('<br>')}</p>`:''}<div class="row"><button id="sh">${sh?'Hide':'Show'} one solution</button><button class="go" id="nx">New target</button></div>`;on('#sh',()=>{sh=!sh;draw()});on('#nx',()=>{gen();draw()})};
+ gen();draw()},
+times(el){
+ let tb=0,a,b,h,sh;
+ const gen=()=>{a=tb||ri(2,12);b=ri(2,12);h=rand(['t','l','r']);sh=false};
+ const draw=()=>{
+  const v={t:a*b,l:a,r:b},tx=(k,x,y,z)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${z}" font-weight="600" fill="${h==k?(sh?'#17652f':'#a32556'):'var(--on2)'}">${h==k&&!sh?'?':v[k]}</text>`;
+  el.innerHTML=`<p>Find the missing number. The top number is the two bottom numbers multiplied.</p><label>Times table<select id="tb"><option value="0">Mixed</option>${[...Array(11)].map((_,i)=>`<option value="${i+2}" ${tb==i+2?'selected':''}>${i+2}</option>`).join('')}</select></label><svg viewBox="0 0 260 220" width="340" role="img" aria-label="Times table triangle"><polygon points="130,16 18,206 242,206" fill="var(--yellow)" stroke="var(--yellow)" stroke-width="16" stroke-linejoin="round"/>${tx('t',130,120,46)}${tx('l',65,192,38)}${tx('r',195,192,38)}</svg><div class="row"><button id="sh">${sh?'Hide':'Show'} answer</button><button class="go" id="nx">New triangle</button></div>`;
+  $('#tb').onchange=e=>{tb=+e.target.value;gen();draw()};
+  on('#sh',()=>{sh=!sh;draw()});on('#nx',()=>{gen();draw()})};
+ gen();draw()},
+mystery(el){
+ let n,c,k,rev;
+ const ds=x=>x%10+Math.floor(x/10);
+ const gen=()=>{do{n=ri(10,99);c=[];let cand=[...Array(90)].map((_,i)=>i+10);
+  const T=[()=>{const p=n%2;return[`It is ${p?'odd':'even'}.`,x=>x%2==p]},()=>{const d=ds(n);return[`Its digits add up to ${d}.`,x=>ds(x)==d]},()=>{const q=[3,4,5,6,7,9,11].filter(d=>n%d==0);if(!q.length)return;const d=rand(q);return[`It is a multiple of ${d}.`,x=>x%d==0]},()=>{const q=[3,4,5,7].filter(d=>n%d);if(!q.length)return;const d=rand(q);return[`It is not a multiple of ${d}.`,x=>x%d!=0]},()=>{const t=Math.floor(n/10);return[`It has ${t} tens.`,x=>Math.floor(x/10)==t]},()=>{const o=n%10;return[`Its ones digit is ${o}.`,x=>x%10==o]},()=>{const l=n-ri(3,15),h=n+ri(3,15);return[`It is between ${l} and ${h}.`,x=>x>l&&x<h]},()=>{const Q=[16,25,36,49,64,81],sq=Q.includes(n);return[`It is ${sq?'':'not '}a square number.`,x=>Q.includes(x)==sq]},()=>{const t=Math.floor(n/10),o=n%10;if(t==o)return[`Both of its digits are the same.`,x=>Math.floor(x/10)==x%10];const g=t>o;return[`Its tens digit is ${g?'bigger':'smaller'} than its ones digit.`,x=>Math.floor(x/10)!=x%10&&(Math.floor(x/10)>x%10)==g]},()=>{if(n==50)return;const b=n>50;return[`It is ${b?'more':'less'} than 50.`,x=>x!=50&&(x>50)==b]}];
+  for(let i=0;i<120&&cand.length>1;i++){const r=rand(T)();if(!r)continue;const nc=cand.filter(r[1]);if(nc.length<cand.length){c.push(r[0]);cand=nc}}
+  if(cand.length>1)c=[];
+ }while(c.length>8||c.length<3);k=1;rev=false};
+ const draw=()=>{el.innerHTML=`<p>I am thinking of a two-digit number. Can you find it?</p>${c.slice(0,k).map((x,i)=>`<div class="clue"><b>${i+1}.</b> ${x}</div>`).join('')}${rev?`<h3>The number was ${n}</h3>`:''}<div class="row">${k<c.length?'<button class="go" id="nx">Next clue</button>':''}<button id="rv">${rev?'Hide':'Reveal'} number</button><button id="nw">New number</button></div>`;
+  on('#nx',()=>{k++;draw()});on('#rv',()=>{rev=!rev;draw()});on('#nw',()=>{gen();draw()})};
+ gen();draw()},
+crunch(el){
+ let s,ops,v,k,rev;
+ const gen=()=>{s=v=ri(2,12);ops=[];for(let i=0;i<6;i++){let o=rand(['+','−','×','÷']),m;
+  if(o=='−'){m=ri(2,15);if(v-m<1)o='+'}
+  if(o=='×'){m=ri(2,5);if(v*m>200)o='+'}
+  if(o=='÷'){const q=[2,3,4,5].filter(d=>v%d==0);if(q.length)m=rand(q);else o='+'}
+  if(o=='+')m=ri(2,15);
+  v=o=='+'?v+m:o=='−'?v-m:o=='×'?v*m:v/m;ops.push(o+' '+m)}k=0;rev=false};
+ const draw=()=>{el.innerHTML=`<p>Start with this number and do each step in your head.</p><span class="tl big">${s}</span><div class="tls">${ops.slice(0,k).map(o=>`<span class="tl">${o}</span>`).join('')}</div>${rev?`<h3>Answer: ${v}</h3>`:''}<div class="row">${k<ops.length?'<button class="go" id="nx">Next step</button>':`<button class="go" id="rv">${rev?'Hide':'Reveal'} answer</button>`}<button id="nw">New crunch</button></div>`;
+  on('#nx',()=>{k++;draw()});on('#rv',()=>{rev=!rev;draw()});on('#nw',()=>{gen();draw()})};
+ gen();draw()},
+magic(el){
+ let g,c,h,sh;
+ const gen=()=>{let b=[[2,7,6],[9,5,1],[4,3,8]];for(let i=ri(0,3);i>0;i--)b=b[0].map((_,j)=>b.map(r=>r[j]).reverse());if(Math.random()<.5)b=b.map(r=>[...r].reverse());const k=ri(0,8),m=rand([1,1,2,3]);g=b.flat().map(x=>(x+k)*m);c=(15+3*k)*m;h=new Set(shuf([...Array(9).keys()]).slice(0,4));sh=false};
+ const draw=()=>{el.innerHTML=`<p>Fill in the missing numbers. Every row, column and diagonal adds up to <b>${c}</b>.</p><div class="mg">${g.map((x,i)=>`<div class="${h.has(i)?(sh?'g':'q'):''}">${h.has(i)&&!sh?'':x}</div>`).join('')}</div><div class="row"><button id="sh">${sh?'Hide':'Show'} answers</button><button class="go" id="nx">New square</button></div>`;
+  on('#sh',()=>{sh=!sh;draw()});on('#nx',()=>{gen();draw()})};
+ gen();draw()},
+connect(el){
+ const PZ=[
+ [['Planets',['Venus','Mars','Saturn','Neptune']],['Forms of energy',['Kinetic','Thermal','Chemical','Nuclear']],['Parts of an atom',['Proton','Neutron','Electron','Nucleus']],['Cell parts',['Ribosome','Vacuole','Mitochondria','Chloroplast']]],
+ [['Noble gases',['Helium','Neon','Argon','Krypton']],['Metals',['Iron','Copper','Zinc','Sodium']],['Non-metals',['Carbon','Sulfur','Oxygen','Phosphorus']],['Compounds',['Water','Salt','Methane','Ammonia']]],
+ [['Vertebrate groups',['Mammal','Reptile','Amphibian','Fish']],['Parts of a flower',['Petal','Stamen','Sepal','Stigma']],['Blood vessels',['Artery','Vein','Capillary','Aorta']],['Digestive organs',['Stomach','Oesophagus','Intestine','Liver']]],
+ [['SI units',['Newton','Joule','Watt','Pascal']],['Wave terms',['Amplitude','Frequency','Wavelength','Crest']],['Non-contact forces',['Gravity','Magnetism','Electrostatic','Nuclear force']],['Invisible waves',['Microwave','Infrared','X-ray','Gamma']]],
+ [['Types of cloud',['Cumulus','Cirrus','Stratus','Nimbus']],['Renewable energy',['Solar','Wind','Hydro','Geothermal']],['Layers of Earth',['Crust','Mantle','Core','Lithosphere']],['Plate boundaries',['Convergent','Divergent','Transform','Subduction']]],
+ [['Lab equipment',['Beaker','Tripod','Pipette','Burette']],['Common acids',['Hydrochloric','Sulfuric','Nitric','Citric']],['Separation methods',['Filtration','Distillation','Evaporation','Chromatography']],['Investigation words',['Hypothesis','Variable','Conclusion','Aim']]],
+ [['Changes of state',['Melting','Freezing','Condensation','Sublimation']],['Simple machines',['Lever','Pulley','Wedge','Screw']],['Rocks',['Granite','Basalt','Marble','Sandstone']],['Bones',['Femur','Tibia','Humerus','Pelvis']]],
+ [['Roles in a food chain',['Producer','Consumer','Predator','Decomposer']],['Moons',['Titan','Europa','Io','Ganymede']],['Gases in air',['Nitrogen','Oxygen','Carbon dioxide','Water vapour']],['Circuit parts',['Resistor','Switch','Battery','Bulb']]],
+ [['Famous scientists',['Newton','Darwin','Curie','Einstein']],['Microbes',['Bacteria','Virus','Fungus','Protist']],['Senses',['Sight','Hearing','Taste','Smell']],['Types of joint',['Hinge','Ball and socket','Pivot','Gliding']]],
+ [['Measuring instruments',['Thermometer','Ammeter','Voltmeter','Stopwatch']],['SI base units',['Metre','Kilogram','Second','Kelvin']],['Weather measurements',['Humidity','Rainfall','Wind speed','Cloud cover']],['Indicators',['Litmus','Universal','Phenolphthalein','Red cabbage']]],
+ [['Teeth',['Incisor','Canine','Molar','Premolar']],['Muscles',['Biceps','Triceps','Hamstring','Quadriceps']],['Plant transport',['Root hair','Stomata','Xylem','Phloem']],['Biomes',['Desert','Tundra','Rainforest','Savanna']]],
+ [['Space objects',['Comet','Asteroid','Meteor','Nebula']],['Constellations',['Orion','Crux','Scorpius','Cassiopeia']],['Moon phase words',['Crescent','Gibbous','Waxing','Waning']],['Galaxy shapes',['Spiral','Elliptical','Irregular','Lenticular']]],
+ [['Reaction words',['Reactant','Product','Catalyst','Equation']],['Signs of a reaction',['Bubbles','Colour change','Light','Heat']],['Types of reaction',['Combustion','Neutralisation','Oxidation','Decomposition']],['Physical properties',['Density','Hardness','Lustre','Malleability']]]];
+ const CL=['--yellow','--green','--blue','--purple'];
+ let P,w,sel,done,life,msg;
+ const mix=()=>{if(Math.random()<.3)return deal('connect',PZ);const out=[],used=new Set();for(const g of shuf(PZ.flat())){if(g[1].some(x=>used.has(x))||out.some(o=>o[0]==g[0]))continue;out.push(g);g[1].forEach(x=>used.add(x));if(out.length==4)break}return out};
+ const gen=p=>{P=p;w=shuf(P.flatMap(g=>g[1]));sel=[];done=[];life=4;msg=''};
+ const submit=()=>{const gi=P.findIndex((g,i)=>!done.includes(i)&&g[1].every(x=>sel.includes(x)));
+  if(gi>-1){done.push(gi);w=w.filter(x=>!P[gi][1].includes(x));msg=done.length==4?'You found all four groups':'Correct'}
+  else{const near=P.some((g,i)=>!done.includes(i)&&g[1].filter(x=>sel.includes(x)).length==3);life--;msg=life?(near?'One away':'Not a group, try again'):'Out of guesses. Here are the groups.';if(!life){P.forEach((g,i)=>{if(!done.includes(i))done.push(i)});w=[]}}
+  sel=[]};
+ const draw=()=>{
+  const over=life==0||done.length==4;
+  el.innerHTML=`<p>Find four groups of four words that go together. Select four words, then press Submit.</p>${done.map(i=>`<div class="cg" style="--c:var(${CL[i]})"><b>${P[i][0]}</b><br>${P[i][1].join(', ')}</div>`).join('')}<div class="cn">${w.map(x=>`<button class="${sel.includes(x)?'on':''}" aria-pressed="${sel.includes(x)}" data-w="${x}">${x}</button>`).join('')}</div><p aria-live="polite"><b>${msg}</b>${over?'':`${msg?'<br>':''}Mistakes left: ${life}`}</p><div class="row">${over?'':`<button id="sf">Shuffle</button><button id="ds">Deselect all</button><button class="go" id="sb" ${sel.length==4?'':'disabled'}>Submit</button>`}<button id="nw">New puzzle</button></div>`;
+  el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const x=b.dataset.w;if(sel.includes(x))sel=sel.filter(y=>y!=x);else if(sel.length<4)sel=[...sel,x];draw()});
+  on('#sf',()=>{w=shuf(w);draw()});on('#ds',()=>{sel=[];draw()});on('#sb',()=>{submit();draw()});nextBtn('#nw','connect',mix,p=>{gen(p);draw()})};
+ gen(first('connect',mix));draw()},
+wordle(el){
+ const W=['CELLS','ATOMS','FORCE','LIGHT','WATER','PLANT','HEART','VIRUS','ORBIT','SOLAR','MAGMA','FUNGI','OZONE','LASER','METAL','SOUND','WAVES','GENES','LUNAR','NERVE','SPORE','CLONE','OXIDE','ACIDS','DENSE','BONES','BRAIN','CRUST','DELTA','EARTH','FLORA','FAUNA','GASES','GENUS','HELIX','IONIC','JOULE','LARVA','LIVER','LUNGS','NICHE','OCEAN','PETAL','PRISM','ROOTS','SEEDS','SHELL','SKULL','STARS','STEAM','TIDAL','TOXIN','VAPOR','VENUS','FUELS','ALGAE','ALLOY','ANODE','BLOOD','CLOUD','COMET','CORAL','CYCLE','DIODE','FERNS','FIBRE','FLAME','FLUID','FOCUS','FROST','GLAND','GRAPH','HUMUS','MOONS','MOLAR','MOTOR','OPTIC','ORGAN','PHASE','PLATE','POLAR','POWER','PROBE','PULSE','QUARK','RADAR','SCALE','SHALE','SOLID','SPACE','SPINE','STOMA','SUGAR','TEETH','TRAIT','UNITS','VALVE','VOLTS','WATTS','XYLEM','YEAST','FAULT','BRINE'];
+ let w=first('wordle',()=>deal('wordle',W)),g=[],cur='',msg='',st={};
+ const score=x=>{const r=Array(5).fill('x'),p=w.split('');for(let i=0;i<5;i++)if(x[i]===w[i]){r[i]='g';p[i]=0}for(let i=0;i<5;i++)if(r[i]=='x'){const k=p.indexOf(x[i]);if(k>-1){r[i]='y';p[k]=0}}return r};
+ const done=()=>(g.length&&g[g.length-1]===w)||g.length>5;
+ const draw=()=>{
+  let rows='';
+  for(let r=0;r<6;r++){const s=g[r]||(r===g.length?cur:''),c=g[r]?score(g[r]):[];for(let i=0;i<5;i++)rows+=`<div class="${c[i]||''}">${s[i]||''}</div>`}
+  const kb=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map((k,n)=>`<div class="kb">${n==2?'<button data-k="ENTER">Enter</button>':''}${[...k].map(c=>`<button data-k="${c}" class="${st[c]||''}">${c}</button>`).join('')}${n==2?'<button data-k="BACK">Delete</button>':''}</div>`).join('');
+  el.innerHTML=`<p>Guess the 5-letter science word in 6 tries</p><div class="wg">${rows}</div><p aria-live="polite"><b>${msg||'&nbsp;'}</b></p><div class="kbs">${kb}</div><div class="row"><button id="nw">New word</button></div>`;
+  el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>key(b.dataset.k));
+  nextBtn('#nw','wordle',()=>deal('wordle',W),x=>{w=x;g=[];cur='';msg='';st={};draw()});
+ };
+ const key=k=>{
+  if(done())return;msg='';
+  if(k==='BACK')cur=cur.slice(0,-1);
+  else if(k==='ENTER'){if(cur.length<5)msg='Not enough letters';else{const c=score(cur);[...cur].forEach((l,i)=>{if(!st[l]||c[i]=='g'||(c[i]=='y'&&st[l]!='g'))st[l]=c[i]});g.push(cur);if(cur===w)msg='Correct, well done';else if(g.length>5)msg='The word was '+w;cur=''}}
+  else if(cur.length<5)cur+=k;
+  draw()};
+ KEY=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key,b=e.composedPath()[0];if(k==='Enter'){if(b.matches?.('button:not([data-k])')&&b.isConnected)return;e.preventDefault();key('ENTER')}else if(k==='Backspace')key('BACK');else if(/^[a-z]$/i.test(k))key(k.toUpperCase())};
+ draw()},
+clues(el){
+ const B=[
+ {a:'Photosynthesis',c:['It happens in living things that are green.','It needs a gas from the air.','It needs water from the ground.','It needs energy from the Sun.','It takes place inside chloroplasts.','Chlorophyll absorbs light for it.','Glucose is made.','Oxygen is released.','Its reactants are the products of respiration.','Plants do it; animals do not.']},
+ {a:'The Moon',c:['It is about 384,000 km from us.','Its gravity affects the oceans.','It has no atmosphere.','It is covered in craters.','It takes about 27 days to orbit.','It reflects light rather than producing it.','Eclipses happen when it lines up with the Sun.','It shows phases.','It is Earth\'s only natural satellite.','Neil Armstrong walked on it.']},
+ {a:'Mitochondria',c:['Found in plant, animal and fungal cells.','Muscle cells have lots of them.','It has its own small piece of DNA.','It has a folded inner membrane.','It uses oxygen.','Glucose is broken down here.','Carbon dioxide and water are released.','It makes ATP.','Respiration happens here.','Known as the powerhouse of the cell.']},
+ {a:'A volcano',c:['It can be active, dormant or extinct.','It is often found along the Ring of Fire.','Many form where tectonic plates meet.','It can have a crater at the top.','Magma collects underground before it erupts.','Gases build up pressure inside it.','Ash can be thrown high into the air.','Lava flows from it.','Mount Vesuvius and Mount Fuji are examples.','It is a mountain that erupts.']},
+ {a:'DNA',c:['It is found in almost every living cell.','It is very long and tightly coiled.','It is made of building blocks called nucleotides.','There are four different bases in it.','A pairs with T and C pairs with G.','It carries instructions for building proteins.','Genes are sections of it.','You inherit it from your parents.','Watson and Crick described its shape.','It has a double helix shape.']},
+ {a:'Gravity',c:['It acts between any two objects with mass.','It is why you stay on the ground.','It keeps planets in orbit.','Your weight is this force acting on your mass.','On Earth it accelerates objects at about 9.8 m/s per second.','It is weaker on the Moon.','It is a non-contact force.','It pulls things towards the centre of Earth.','Newton is said to have been inspired by a falling apple.','Without it we would float away.']},
+ {a:'A magnet',c:['It has two ends with different names.','It is surrounded by an invisible field.','It can attract some metals.','It can push or pull without touching.','Iron, nickel and cobalt are attracted to it.','Opposite poles attract.','Like poles repel.','Earth acts like a giant one.','A compass needle is one.','It has a north and a south pole.']},
+ {a:'The Sun',c:['It is about 150 million km from Earth.','It is about 4.6 billion years old.','Its surface is about 5500 °C.','It is mostly hydrogen and helium.','Nuclear fusion happens in its core.','Its light takes about 8 minutes to reach us.','It is at the centre of our solar system.','Plants need its light for photosynthesis.','It is a star.','It rises in the east and sets in the west.']},
+ {a:'The heart',c:['It is made of cardiac muscle.','It has four chambers.','Valves stop blood flowing backwards through it.','Its left side has a thicker wall than its right side.','It sends blood to the lungs to collect oxygen.','The aorta leaves it.','It beats about 70 times a minute at rest.','You can feel its rhythm as your pulse.','It is part of the circulatory system.','It pumps blood around the body.']},
+ {a:'Water',c:['It covers about 71% of Earth\'s surface.','It is most dense at 4 °C.','Its solid form floats on its liquid form.','It is a compound.','Each molecule has one oxygen atom.','Each molecule has two hydrogen atoms.','It boils at 100 °C at sea level.','It freezes at 0 °C.','Its formula is H₂O.','You drink it every day.']},
+ {a:'An earthquake',c:['It is measured with a seismometer.','Its strength is given on a magnitude scale.','The point underground where it starts is called the focus.','The point on the surface above it is the epicentre.','It can cause a tsunami if it happens under the sea.','It is common along the Ring of Fire.','It happens when tectonic plates suddenly slip.','Buildings can be designed to survive it.','Aftershocks can follow it.','The ground shakes.']},
+ {a:'Sound',c:['It is a longitudinal wave.','It cannot travel through a vacuum.','It travels at about 340 m/s in air.','It travels faster in solids than in air.','Its loudness is measured in decibels.','Its pitch depends on its frequency.','An echo is a reflection of it.','It is made by vibrations.','Your ears detect it.','Music is made of it.']},
+ {a:'A food chain',c:['It always starts with a producer.','Its arrows show the direction energy flows.','Energy is lost at each step.','It rarely has more than five links.','Herbivores are the primary consumers in it.','Decomposers break down what is left at the end.','Several of them linked together make a food web.','A top predator is at the end of it.','Grass → rabbit → fox is an example.','It shows what eats what.']},
+ {a:'The lungs',c:['They contain millions of tiny air sacs called alveoli.','Gas exchange happens inside them.','Oxygen passes from them into the blood.','Carbon dioxide passes from the blood into them.','The diaphragm helps fill them with air.','The ribs protect them.','The trachea leads to them.','Smoking damages them.','You have two of them.','You use them to breathe.']},
+ {a:'Friction',c:['It acts between two surfaces that touch.','It always acts against motion.','It can produce heat.','Rough surfaces increase it.','Lubricants like oil reduce it.','It is measured in newtons.','It helps your shoes grip the ground.','Bike brakes rely on it.','Air resistance is a type of it.','Rub your hands together and you can feel it.']},
+ {a:'Rust',c:['It is a chemical change.','It needs both oxygen and water.','Salt water speeds it up.','It is a form of iron oxide.','Painting a metal helps prevent it.','Coating steel with zinc (galvanising) prevents it.','It is a type of corrosion.','It is reddish-brown and flaky.','It only happens to iron and steel.','Old nails and cars get covered in it.']}];
+ let t=first('clues',()=>deal('clues',B)),n=1,rev=false,sc=false;
+ const draw=()=>{
+  el.innerHTML=`<p>Reveal one clue at a time. Can the class name it before clue 10?</p>`+t.c.slice(0,n).map((c,i)=>`<div class="clue"><b>${i+1}.</b> ${c}</div>`).join('')+(rev?`<h3>Answer: ${t.a}</h3>`:'')+scaf('clues',sc)+`<div class="row">${n<10?'<button class="go" id="nx">Next clue</button>':''}<button id="rv">${rev?'Hide':'Reveal'} answer</button><button id="scb">${sc?'Hide':'Show'} CER scaffold</button><button id="nt">New topic</button></div>`;
+  on('#scb',()=>{sc=!sc;draw()});on('#nx',()=>{n++;draw()});on('#rv',()=>{rev=!rev;draw()});nextBtn('#nt','clues',()=>deal('clues',B),x=>{t=x;n=1;rev=false;draw()})};
+ draw()},
+odd(el){
+ const S=[[['Frog','Only amphibian: starts life in water'],['Snake','Has no legs'],['Eagle','Only one that can fly'],['Dolphin','Only mammal that lives in water']],
+ [['Nucleus','Contains the DNA'],['Mitochondria','Releases energy from glucose'],['Chloroplast','Only one that does photosynthesis'],['Cell wall','Only one that gives plant cells a rigid shape']],
+ [['Force','A push or pull'],['Mass','Measured in kg; does not change with gravity'],['Speed','Has size but no direction (scalar)'],['Weight','A force that changes with gravity']],
+ [['Granite','Igneous; cooled slowly into big crystals'],['Basalt','Igneous; cooled quickly into tiny crystals'],['Marble','Only metamorphic rock'],['Sandstone','Only sedimentary rock']],
+ [['Oxygen','A gas we breathe in'],['Iron','A magnetic metal'],['Helium','A noble gas that does not react'],['Carbon','Forms the backbone of living things']],
+ [['Solid','Particles are fixed in place'],['Liquid','Takes the shape of its container'],['Gas','Fills all of the space it is in'],['Plasma','Found in stars and needs extreme energy']],
+ [['Mercury','Closest planet to the Sun'],['Venus','Hottest planet'],['Earth','Only planet known to have life'],['Mars','Has the tallest volcano in the solar system']],
+ [['Heart','Pumps blood around the body'],['Lungs','Take in oxygen'],['Stomach','Digests food with acid'],['Brain','Controls the body']],
+ [['Series circuit','One path for the current'],['Parallel circuit','More than one path for the current'],['Battery','Stores chemical energy'],['Switch','Opens or closes a circuit']],
+ [['Photosynthesis','Makes glucose using light'],['Respiration','Releases energy from glucose'],['Digestion','Breaks food into small molecules'],['Evaporation','A change of state from liquid to gas']],
+ [['Copper','Best conductor of the four'],['Plastic','Only insulator: does not conduct electricity'],['Iron','Only magnetic one'],['Gold','Does not rust or tarnish']],
+ [['Kangaroo','Hops on two legs'],['Platypus','Has a bill and webbed feet'],['Echidna','Covered in spines'],['Koala','Only one that lives in trees']],
+ [['Sun','Only star'],['Moon','Only natural satellite'],['Earth','Only planet'],['Halley\'s Comet','Only one made mostly of ice and dust']],
+ [['Melting','Solid to liquid'],['Freezing','Only one that releases energy to make a solid'],['Burning','Only chemical change'],['Boiling','Liquid to gas']],
+ [['Mushroom','Only fungus: cannot make its own food'],['Fern','Reproduces with spores, not seeds'],['Gum tree','Only one that makes flowers and seeds'],['Moss','Has no roots or transport vessels']],
+ [['Vinegar','An acid used in cooking'],['Lemon juice','Only fruit juice'],['Soap','Only alkali (base)'],['Cola','Only fizzy drink']],
+ [['Spider','Only one with eight legs (arachnid)'],['Ant','Lives in large colonies'],['Butterfly','Changes inside a chrysalis'],['Beetle','Has hard wing cases']],
+ [['Wind','Uses moving air'],['Coal','Only non-renewable source'],['Solar','Only one that uses light directly'],['Hydro','Uses moving water']],
+ [['Eye','Detects light'],['Ear','Also helps you balance'],['Nose','Also warms and filters air'],['Tongue','Only one that is mostly muscle']],
+ [['Thermometer','Measures temperature'],['Ruler','Measures length'],['Balance','Measures mass'],['Microscope','Only one that magnifies instead of measuring']]];
+ const C=['--pink','--blue','--yellow','--green'];let s=first('odd',()=>deal('odd',S)),o=[],sc=false;
+ const draw=()=>{
+  el.innerHTML=`<p>Which one doesn't belong? There is more than one right answer. Justify yours.</p><div class="tiles">${s.map((x,i)=>`<button class="tile" data-i="${i}" style="--c:var(${C[i]})">${x[0]}${o.includes(i)?`<small>${x[1]}</small>`:''}</button>`).join('')}</div>${scaf('odd',sc)}<div class="row"><button id="all">${o.length==4?'Hide':'Show'} all reasons</button><button id="scb">${sc?'Hide':'Show'} CER scaffold</button><button class="go" id="nw">New set</button></div>`;
+  el.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;o=o.includes(i)?o.filter(x=>x!=i):[...o,i];draw()});
+  on('#scb',()=>{sc=!sc;draw()});on('#all',()=>{o=o.length==4?[]:[0,1,2,3];draw()});nextBtn('#nw','odd',()=>deal('odd',S),x=>{s=x;o=[];draw()})};
+ draw()},
+cer(el){
+ const B=[{q:'Does water temperature affect how fast sugar dissolves?',c:'Sugar dissolves faster in hot water than in cold water.',e:'At 20°C the sugar dissolved in 90 s. At 60°C it dissolved in 30 s.',r:'Particles in cold water move faster, so they collide with the sugar more often and break it apart.',m:'r',x:'The reasoning is wrong: particles in hot water move faster, not cold water.'},
+ {q:'Do plants need light to grow?',c:'Plants need light to grow.',e:'The plant in the cupboard looked sick.',r:'Plants use light energy for photosynthesis to make the glucose they need to grow.',m:'e',x:'The evidence is vague. Good evidence is measured data, such as height or mass after 14 days.'},
+ {q:'Does a heavier ball fall faster?',c:'Heavier balls always fall faster.',e:'A 50 g ball and a 200 g ball both hit the ground after 1.2 s.',r:'Gravity accelerates all objects at the same rate when air resistance is small.',m:'c',x:'The claim does not match the evidence: both balls fell in the same time.'},
+ {q:'Does adding salt to ice make it melt faster?',c:'Salt makes ice melt faster.',e:'The ice with salt melted in 4 minutes. The ice without salt melted in 9 minutes.',r:'Salt raises the melting point of the ice, so the ice melts at a higher temperature.',m:'r',x:'The reasoning is wrong: salt lowers the melting point of ice, so the ice melts at a lower temperature.'},
+ {q:'Do bigger seeds grow into taller plants?',c:'Bigger seeds always grow into taller plants.',e:'Large seeds grew to 12 cm, 14 cm and 13 cm. Small seeds grew to 12 cm, 15 cm and 13 cm.',r:'Large seeds store more energy, so they can grow taller.',m:'c',x:'The claim does not match the evidence: the heights are about the same, so seed size did not change plant height.'},
+ {q:'Does the length of a pendulum affect the time of one swing?',c:'A longer pendulum takes longer to complete a swing.',e:'The long pendulum looked slower when we tested it once.',r:'A longer string means the bob travels a longer path, so each swing takes longer.',m:'e',x:'The evidence is weak: it is one trial and an impression. Good evidence is measured times from repeated trials.'},
+ {q:'Which material is the better insulator?',c:'Wool is a better insulator than metal.',e:'Water wrapped in wool cooled from 80°C to 70°C in 10 minutes. Water wrapped in metal cooled from 80°C to 50°C.',r:'Metal is a good insulator, so it keeps thermal energy in the water.',m:'r',x:'The reasoning is wrong: metal is a good conductor, so it lets thermal energy escape quickly.'},
+ {q:'What happens to heart rate during exercise?',c:'Heart rate goes down during exercise.',e:'Resting heart rate was 70 beats per minute. After running it was 130 beats per minute.',r:'Muscles need more oxygen during exercise, so the heart beats faster to deliver it.',m:'c',x:'The claim does not match the evidence: the heart rate rose from 70 to 130 beats per minute.'},
+ {q:'Does the type of surface affect friction?',c:'Rough surfaces create more friction than smooth surfaces.',e:'A block needed 2 N to slide on sandpaper and 0.5 N on glass.',r:'Rough surfaces have bumps that grip the block, so they make friction smaller.',m:'r',x:'The reasoning is wrong: the bumps catch on each other, so they increase friction.'},
+ {q:'Does the colour of a surface affect how hot it gets in the sun?',c:'Black surfaces get hotter than white surfaces in sunlight.',e:'After 20 minutes the black card was 41°C and the white card was 29°C.',r:'Black surfaces reflect more light energy, so they heat up faster.',m:'r',x:'The reasoning is wrong: black surfaces absorb more light energy, while white surfaces reflect it.'},
+ {q:'Does exercise affect breathing rate?',c:'Exercise increases breathing rate.',e:'I felt puffed after running.',r:'Muscles need more oxygen for respiration during exercise, so we breathe faster.',m:'e',x:'The evidence is a feeling, not data. Good evidence is breaths per minute measured before and after exercise.'},
+ {q:'Does the angle of a ramp affect how fast a ball rolls down it?',c:'The angle of the ramp has no effect on how fast the ball rolls.',e:'At 10° the ball took 3.1 s to reach the bottom. At 30° it took 1.4 s.',r:'On a steeper ramp more of the pull of gravity acts down the slope, so the ball speeds up more.',m:'c',x:'The claim does not match the evidence: the ball was much faster on the steeper ramp.'},
+ {q:'Does surface area affect how fast water evaporates?',c:'Water in a wide dish evaporates faster than water in a narrow cup.',e:'After 3 days the dish had lost 40 mL and the cup had lost 10 mL.',r:'The narrow cup has a larger surface area, so more particles can escape.',m:'r',x:'The reasoning is wrong: the wide dish has the larger surface area, which lets more particles escape.'},
+ {q:'Does adding mass make a spring stretch more?',c:'Adding mass makes the spring stretch more.',e:'We added some masses and it looked longer.',r:'More mass means more weight pulling down on the spring.',m:'e',x:'The evidence is vague: it needs measured lengths for each mass, such as 6 cm at 50 g and 8 cm at 150 g.'},
